@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>고요한 성탄의 밤</title>
+  <style>
+    :root { background: #000000; color-scheme: dark; }
+    body {
+      display: grid;
+      place-items: center;
+      margin: 0;
+      height: 100dvh;
+      overflow: hidden;
+      background: #000000;
+      user-select: none;
+    }
+    :root:fullscreen::backdrop { background: #000000; }
+    .cursor-hidden, .cursor-hidden * { cursor: none; }
+
+    #sky {
+      position: relative;
+      width: min(100vw, calc(100dvh * 16 / 9));
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      background: #000000;
+      container-type: inline-size;
+    }
+    #milky-way {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    #scene-corner {
+      position: fixed;
+      z-index: 1;
+      top: 0;
+      left: 0;
+      width: 240px;
+      height: 100px;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    @media (pointer: coarse) {
+      #scene-corner { width: 180px; }
+    }
+    @media (max-width: 600px), (pointer: coarse) and (max-height: 600px) {
+      #scene-corner { width: 140px; height: 88px; }
+    }
+    #scene-open {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      padding: 0;
+      border: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    #scene-open:focus-visible { outline: 2px solid white; outline-offset: -4px; }
+    #scene-controls {
+      position: relative;
+      display: flex;
+      width: max-content;
+      padding: max(16px, env(safe-area-inset-top)) 16px 16px max(16px, env(safe-area-inset-left));
+      gap: 8px;
+      opacity: .85;
+      transition: opacity 200ms ease, visibility 0s;
+    }
+    #scene-controls[inert] {
+      visibility: hidden;
+      transition-delay: 0s, 200ms;
+      opacity: 0;
+      pointer-events: none;
+    }
+    #scene-controls button {
+      min-height: 44px;
+      min-width: 44px;
+      padding: 0 12px;
+      color: #fff;
+      background: rgba(14, 23, 44, .76);
+      border: 1px solid rgba(255, 255, 255, .38);
+      border-radius: 6px;
+      font: 14px system-ui, sans-serif;
+      cursor: pointer;
+    }
+    #scene-controls #scene-close { padding: 0; font-size: 21px; line-height: 1; }
+    #scene-controls button[aria-pressed="true"] {
+      background: rgba(48, 62, 90, .9);
+      border-color: rgba(255, 255, 255, .72);
+    }
+    #scene-controls button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    .star {
+      position: absolute;
+      left: var(--x);
+      top: var(--y);
+      width: calc(var(--size) * 1cqw);
+      height: calc(var(--size) * 1cqw);
+      border-radius: 50%;
+      background: #ffffff;
+      opacity: var(--mean);
+      transform: translate(-50%, -50%);
+    }
+    .star-bright { box-shadow: 0 0 .24cqw rgba(255, 255, 255, .48); }
+
+    #bethlehem {
+      position: absolute;
+      left: 50%;
+      top: 30%;
+      width: 18cqw;
+      height: 18cqw;
+      transform: translate(-50%, -50%);
+    }
+    .halo, .rays, .core { position: absolute; inset: 0; }
+    .halo {
+      background: radial-gradient(circle closest-side,
+        #ffe8b86c, #ffcd8031 16%, #dc9a4d0e 41%, transparent 94%);
+      animation: halo-breathe 8s ease-in-out -2s infinite;
+    }
+    @keyframes halo-breathe {
+      0%, 100% { transform: scale(.9); opacity: .88; }
+      50% { transform: scale(1.05); opacity: 1; }
+    }
+    /* Feather both edges of each beam, keeping a fine luminous spine. */
+    .rays {
+      --beam: #fffefa, #fff4d6e0 17%, #ffdfa28c 44%, #ffd28a32 70%, transparent;
+      background:
+        radial-gradient(ellipse .34cqw 4.7cqw, var(--beam)),
+        radial-gradient(ellipse 3.45cqw .30cqw, var(--beam)),
+        radial-gradient(ellipse .63cqw 4.2cqw, #fff2cebb, #ffcf7633 52%, transparent),
+        radial-gradient(ellipse 3.15cqw .56cqw, #fff2cebb, #ffcf7633 52%, transparent);
+      animation: shimmer 7.2s ease-in-out infinite;
+    }
+    /* Four uneven peaks, each with a quick rise and a slower fall. */
+    @keyframes shimmer {
+      0%, 26%, 47%, 76%, 100% { transform: scale(.84); opacity: .69; }
+      7%, 55% { transform: scale(1.18); opacity: 1; }
+      32%, 83% { transform: scale(1.08); opacity: .96; }
+    }
+    .rays-diagonal {
+      background:
+        radial-gradient(ellipse .15cqw 2.55cqw, var(--beam)),
+        radial-gradient(ellipse 2.55cqw .15cqw, var(--beam));
+      transform: rotate(45deg);
+      opacity: .6;
+      animation: glint 2.93s ease-in-out -.7s infinite;
+    }
+    @keyframes glint {
+      0%, 43%, 100% { transform: rotate(45deg) scale(.66); opacity: .25; }
+      13% { transform: rotate(45deg) scale(1.09); opacity: .92; }
+      60% { transform: rotate(45deg) scale(.92); opacity: .74; }
+    }
+    .core {
+      background: radial-gradient(circle closest-side,
+        white 0%, #fffef7 5.8%, #fff5da 8.1%, #ffe6ae99 11.5%, #ffd57530 18.4%, transparent 32%);
+      animation: radiance 7.2s ease-in-out infinite;
+    }
+    @keyframes radiance {
+      0%, 26%, 47%, 76%, 100% { transform: scale(.99); }
+      6%, 54% { transform: scale(1.22); }
+      31%, 82% { transform: scale(1.13); }
+    }
+
+    #meteor {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 0;
+      height: 0;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .streak {
+      position: absolute;
+      width: var(--meteor-tail, 7cqw);
+      height: var(--meteor-thickness, .1cqw);
+      right: 0;
+      top: 0;
+      border-radius: 100% 50% 50% 100%;
+      transform: rotate(var(--heading));
+      transform-origin: right center;
+      background: linear-gradient(to right, transparent, rgba(255, 247, 228, .30) 65%, #fff9ed);
+      box-shadow: .045cqw 0 .19cqw rgba(255, 243, 210, .16);
+    }
+    .streak::after {
+      content: "";
+      position: absolute;
+      right: 0;
+      top: 50%;
+      width: var(--meteor-head, .27cqw);
+      height: var(--meteor-head, .27cqw);
+      border-radius: 50%;
+      transform: translate(50%, -50%);
+      background: #fff9eb;
+      box-shadow: 0 0 .32cqw rgba(255, 236, 191, .55);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #scene-controls { transition: none; }
+      .halo, .rays, .core { animation: none; }
+      #meteor { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main id="sky" aria-label="고요한 성탄의 밤하늘">
+    <canvas id="milky-way" width="1600" height="900" aria-hidden="true" hidden></canvas>
+    <div id="stars" aria-hidden="true"></div>
+    <div id="bethlehem" aria-hidden="true">
+      <div class="halo"></div>
+      <div class="rays rays-diagonal"></div>
+      <div class="rays"></div>
+      <div class="core"></div>
+    </div>
+    <div id="meteor" aria-hidden="true"><div class="streak"></div></div>
+  </main>
+  <div id="scene-corner">
+    <button id="scene-open" type="button" aria-label="화면 유형 메뉴 열기"
+      aria-expanded="false" aria-controls="scene-controls"></button>
+    <div id="scene-controls" role="group" aria-label="밤하늘 화면 유형" inert>
+      <button type="button" id="scene-close" aria-label="메뉴 닫기">×</button>
+      <button type="button" value="2" aria-pressed="true">Type 1</button>
+      <button type="button" value="1" aria-pressed="false">Type 2</button>
+    </div>
+  </div>
+  <script>
+    'use strict';
+
+    const sky = document.querySelector('#sky');
+    const meteor = document.querySelector('#meteor');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const between = (min, max) => min + Math.random() * (max - min);
+
+    const stars = document.createDocumentFragment();
+    const twinklingStars = [];
+    for (let index = 0; index < 400; index += 1) {
+      const star = document.createElement('i');
+      const kind = Math.random();
+      const size = kind < .72 ? between(.07, .105)
+        : kind < .95 ? between(.105, .165) : between(.17, .25);
+      const opacity = kind < .72 ? between(.35, .56)
+        : kind < .95 ? between(.59, .77) : between(.72, .80);
+      star.className = kind < .95 ? 'star' : 'star star-bright';
+      star.style.setProperty('--x', between(.6, 99.4) + '%');
+      star.style.setProperty('--y', between(.8, 99.2) + '%');
+      star.style.setProperty('--size', size);
+      star.style.setProperty('--mean', opacity);
+      if (index % 3 === 0) {
+        twinklingStars.push({ star, opacity, bright: kind >= .72 });
+      }
+      stars.append(star);
+    }
+
+    // Balance the palette across three columns and two rows without moving any stars.
+    const byX = [...stars.children].sort((a, b) =>
+      parseFloat(a.style.getPropertyValue('--x')) - parseFloat(b.style.getPropertyValue('--x')));
+    // Each region gets 66 stars. Split the four remaining blue and rose stars
+    // between opposite corners so the overall palette stays exact.
+    const columns = [0, 134, 266, 400];
+    for (let column = 0; column < 3; column += 1) {
+      const byY = byX.slice(columns[column], columns[column + 1]).sort((a, b) =>
+        parseFloat(a.style.getPropertyValue('--y')) - parseFloat(b.style.getPropertyValue('--y')));
+      const half = byY.length / 2;
+      for (let row = 0; row < 2; row += 1) {
+        const palette = [
+          ...Array(40).fill('#FFFFFF'),
+          ...Array(10).fill('#D6E5FF'),
+          ...Array(8).fill('#FFF1CF'),
+          ...Array(4).fill('#FFD5B0'),
+          ...Array(3).fill('#AFCBFF'),
+          '#FFB9AC'
+        ];
+        if (column !== 1) palette.push(column === row * 2 ? '#AFCBFF' : '#FFB9AC');
+        const region = byY.slice(row * half, (row + 1) * half);
+        for (let index = palette.length - 1; index > 0; index -= 1) {
+          const swap = Math.floor(Math.random() * (index + 1));
+          [palette[index], palette[swap]] = [palette[swap], palette[index]];
+        }
+        region.forEach((star, index) => {
+          star.style.backgroundColor = palette[index];
+        });
+      }
+    }
+    document.querySelector('#stars').append(stars);
+
+    let twinkleTimer;
+
+    function scheduleTwinkle() {
+      if (twinklingStars.length === 0) return;
+      const next = twinklingStars.reduce((first, entry) =>
+        entry.nextTwinkle < first.nextTwinkle ? entry : first);
+      twinkleTimer = setTimeout(() => {
+        if (reducedMotion.matches || document.hidden) return;
+
+        const { star, opacity, bright } = next;
+        const gain = bright ? between(.18, .25) : between(.10, .18);
+        star.animate([
+          { opacity, easing: 'ease-out' },
+          { opacity: opacity * (1 + gain), offset: between(.3, .55), easing: 'ease-in-out' },
+          { opacity }
+        ], { duration: between(500, 900) });
+
+        next.nextTwinkle = performance.now() + between(8_000, 22_000);
+        scheduleTwinkle();
+      }, Math.max(0, next.nextTwinkle - performance.now()));
+    }
+
+    function resetTwinkles() {
+      clearTimeout(twinkleTimer);
+      const now = performance.now();
+      for (const entry of twinklingStars) {
+        for (const animation of entry.star.getAnimations()) animation.cancel();
+        entry.nextTwinkle = now + between(100, 22_000);
+      }
+      if (!reducedMotion.matches && !document.hidden) scheduleTwinkle();
+    }
+
+    let meteorTimer;
+    let flight;
+    let hasShownMeteor = false;
+
+    function scheduleMeteor() {
+      clearTimeout(meteorTimer);
+      if (!reducedMotion.matches && !document.hidden) {
+        const delay = hasShownMeteor ? between(16_000, 28_000) : between(2_500, 4_000);
+        meteorTimer = setTimeout(shootMeteor, delay);
+      }
+    }
+
+    function shootMeteor() {
+      if (reducedMotion.matches || document.hidden) return;
+      flight?.cancel();
+
+      const { width, height } = sky.getBoundingClientRect();
+      const startX = between(.24, .80) * width;
+      const startY = between(.065, .16) * height;
+      const dx = (Math.random() < .5 ? -1 : 1) * between(.12, .20) * width;
+      const dy = between(.09, .145) * height;
+      const size = hasShownMeteor ? Math.random() : .5;
+      meteor.style.setProperty('--heading', Math.atan2(dy, dx) + 'rad');
+      meteor.style.setProperty('--meteor-tail', (7 + 2.5 * size) + 'cqw');
+      meteor.style.setProperty('--meteor-thickness', (.1 + .045 * size) + 'cqw');
+      meteor.style.setProperty('--meteor-head', (.27 + .08 * size) + 'cqw');
+
+      const keyframe = (offset, opacity) => ({
+        offset,
+        opacity,
+        transform: 'translate(' + (startX + dx * offset) + 'px,' +
+          (startY + dy * offset) + 'px)'
+      });
+      flight = meteor.animate([
+        keyframe(0, 0), keyframe(.14, .92), keyframe(.54, .72), keyframe(1, 0)
+      ], { duration: between(1_300, 2_100) });
+      hasShownMeteor = true;
+      scheduleMeteor();
+    }
+
+    function resetMeteor() {
+      flight?.cancel();
+      scheduleMeteor();
+    }
+
+    async function toggleFullscreen() {
+      try {
+        if (document.fullscreenElement) {
+          await document.exitFullscreen();
+        } else {
+          await document.documentElement.requestFullscreen();
+        }
+      } catch {
+        // Some embedded browsers block fullscreen.
+      }
+    }
+
+    let cursorTimer;
+    function showCursor() {
+      document.documentElement.classList.remove('cursor-hidden');
+      clearTimeout(cursorTimer);
+      cursorTimer = setTimeout(() => {
+        document.documentElement.classList.add('cursor-hidden');
+      }, 2400);
+    }
+
+    document.addEventListener('pointermove', showCursor, { passive: true });
+    document.addEventListener('keydown', event => {
+      if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+      if (event.code === 'KeyF') {
+        event.preventDefault();
+        toggleFullscreen();
+      } else if (event.code === 'KeyS') {
+        event.preventDefault();
+        shootMeteor();
+      }
+    });
+    document.addEventListener('visibilitychange', resetMeteor);
+    document.addEventListener('visibilitychange', resetTwinkles);
+    window.addEventListener('resize', () => flight?.cancel());
+    reducedMotion.addEventListener('change', resetMeteor);
+    reducedMotion.addEventListener('change', resetTwinkles);
+
+    showCursor();
+    resetTwinkles();
+    scheduleMeteor();
+  </script>
+  <script src="./scene-types.js" defer></script>
+</body>
+</html>
